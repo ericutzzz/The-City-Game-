@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THE CITY GAME</title>
+<style>
+:root{--bg:#101820;--panel:#1b2a36;--panel2:#243746;--text:#f2f6f8;--muted:#a9bac5;--accent:#65d6a6;--gold:#ffd166;--danger:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#101820,#172b38);color:var(--text);font:15px system-ui,Segoe UI,sans-serif}
+header{padding:18px 22px;background:#0b141b;border-bottom:1px solid #304554;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(24px,4vw,36px);letter-spacing:2px}header small{color:var(--muted)}
+main{max-width:1250px;margin:auto;padding:18px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:16px}
+.panel{background:var(--panel);border:1px solid #304554;border-radius:14px;padding:14px;box-shadow:0 10px 28px #0003}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--panel2);padding:10px;border-radius:10px}.stat span{display:block;color:var(--muted);font-size:12px}.stat b{font-size:20px}
+.mapwrap{overflow:auto;background:#172a27;border-radius:12px;padding:8px}
+#map{display:grid;grid-template-columns:repeat(10,minmax(45px,1fr));gap:4px;min-width:500px}
+.tile{aspect-ratio:1;border:1px solid #ffffff20;border-radius:7px;background:#4b815b;display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:pointer;font-size:25px;position:relative}
+.tile.road{background:#626b72}.tile.water{background:#397c9d}.tile.selected{outline:3px solid var(--gold);z-index:1}
+.tile small{font-size:8px;color:#fff;text-shadow:0 1px 3px #000;line-height:1}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:15px 0 8px}
+button{border:0;border-radius:9px;padding:10px 12px;background:#355367;color:white;font-weight:650;cursor:pointer}
+button:hover{filter:brightness(1.15)}button:disabled{opacity:.35;cursor:not-allowed}
+.primary{background:#258b68}.gold{background:#92712c}.danger{background:#8c4141}.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.actionbtn{text-align:left;min-height:60px}.actionbtn strong{display:block}.actionbtn span{font-size:12px;color:#d4e0e5}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}
+#log{max-height:210px;overflow:auto;color:#d8e3e8;font-size:13px;line-height:1.5;padding-left:18px}
+.note{color:var(--muted);font-size:12px}.bar{height:8px;background:#344957;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+#message{padding:10px;border-radius:9px;background:#243746;margin-top:10px;min-height:40px}
+footer{max-width:1250px;margin:0 auto 20px;padding:0 18px;color:var(--muted);font-size:12px}
+.overlay{display:none;position:fixed;inset:0;background:#071018eF;z-index:5;align-items:center;justify-content:center;padding:20px;text-align:center}.overlay.show{display:flex}.modal{max-width:520px;background:#1b2a36;padding:28px;border-radius:18px;border:1px solid #607987}
+@media(max-width:850px){main{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header><div><h1>🏙️ THE CITY GAME</h1><small>Construiește-ți orașul. Condu-l timp de 100 de zile.</small></div><div class="row"><button id="saveBtn" class="primary">💾 Salvează</button><button id="loadBtn">↩ Încarcă</button><button id="resetBtn" class="danger">Campanie nouă</button></div></header>
+<main>
+<section class="panel">
+ <div class="stats">
+  <div class="stat"><span>ZIUA</span><b id="day">14 / 100</b></div>
+  <div class="stat"><span>BUGET</span><b id="money">10.900 $</b></div>
+  <div class="stat"><span>POPULAȚIE</span><b id="pop">230</b></div>
+  <div class="stat"><span>FERICIRE</span><b id="happy">99/100</b></div>
+ </div>
+ <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><b>Harta orașului – vedere de sus</b><span class="note" id="actionsLeft">Acțiuni rămase: 5/5</span></div>
+ <div class="mapwrap"><div id="map" aria-label="Harta orașului"></div></div>
+ <p class="note">Selectează un teren liber de pe hartă, apoi alege ce vrei să construiești. Drumurile și clădirile ocupă un teren.</p>
+ <div id="message">Bine ai venit, primar! Campania începe de la Ziua 1. Ai 5 acțiuni.</div>
+</section>
+<aside class="panel">
+ <h2>📋 Administrația orașului</h2>
+ <div class="stat"><span>DATORII</span><b id="debt">20.000 $</b></div>
+ <div class="stat" style="margin-top:8px"><span>LOCURI DE MUNCĂ</span><b id="jobs">75</b></div>
+ <div class="stat" style="margin-top:8px"><span>VENIT ZILNIC ESTIMAT</span><b id="income">+1.000 $</b></div>
+ <h3>🛠️ Construiește (cost / efect)</h3>
+ <div class="actions" id="buildButtons">
+  <button class="actionbtn" data-build="house"><strong>🏠 Case – 2.000 $</strong><span>+30 locuitori, +2 fericire</span></button>
+  <button class="actionbtn" data-build="apartments"><strong>🏢 Blocuri – 5.000 $</strong><span>+80 locuitori, +1 fericire</span></button>
+  <button class="actionbtn" data-build="factory"><strong>🏭 Fabrică – 9.000 $</strong><span>+40 locuri de muncă, +350 $/zi</span></button>
+  <button class="actionbtn" data-build="shop"><strong>🛒 Magazin – 3.000 $</strong><span>+10 locuri de muncă, +150 $/zi</span></button>
+  <button class="actionbtn" data-build="park"><strong>🌳 Parc – 2.500 $</strong><span>+5 fericire</span></button>
+  <button class="actionbtn" data-build="school"><strong>🏫 Școală – 6.000 $</strong><span>+3 fericire, +20 locuri de muncă</span></button>
+  <button class="actionbtn" data-build="hospital"><strong>🏥 Spital – 7.000 $</strong><span>+4 fericire, +25 locuri de muncă</span></button>
+  <button class="actionbtn" data-build="road"><strong>🛣️ Drum – 500 $</strong><span>Îmbunătățește accesul</span></button>
+ </div>
+ <h3>📆 Încheie ziua</h3>
+ <div class="row"><button class="primary" id="endDay" style="width:100%">Încheie ziua ➜</button></div>
+ <p class="note">Maximum 5 acțiuni pe zi. O construcție = o acțiune. Poți selecta terenul pentru fiecare construcție.</p>
+ <h3>📰 Jurnalul orașului</h3><ul id="log"></ul>
+</aside>
+</main>
+<footer>THE CITY GAME • Versiune de început. Salvarea se păstrează în browserul și dispozitivul folosit.</footer>
+<div class="overlay" id="ending"><div class="modal"><div style="font-size:48px">☢️</div><h2>ZIUA 100 – SFÂRȘITUL CAMPANIEI</h2><p>În povestea jocului, un eveniment nuclear fictiv pune capăt orașului. Campania s-a încheiat.</p><p id="finalScore"></p><button class="primary" onclick="newGame()">Începe o campanie nouă</button></div></div>
+<script>
+const initial={day:1,money:25000,pop:100,happy:80,debt:0,jobs:35,income:500,actions:5,selected:null,tiles:{},log:["Ziua 1: Ai fost ales primar! Ai preluat conducerea unui oraș mic."]};
+let s=structuredClone(initial);
+const defs={house:{name:"Case",emoji:"🏠",cost:2000,pop:30,happy:2},apartments:{name:"Blocuri",emoji:"🏢",cost:5000,pop:80,happy:1},factory:{name:"Fabrică",emoji:"🏭",cost:9000,jobs:40,income:350},shop:{name:"Magazin",emoji:"🛒",cost:3000,jobs:10,income:150},park:{name:"Parc",emoji:"🌳",cost:2500,happy:5},school:{name:"Școală",emoji:"🏫",cost:6000,happy:3,jobs:20},hospital:{name:"Spital",emoji:"🏥",cost:7000,happy:4,jobs:25},road:{name:"Drum",emoji:"🛣️",cost:500}};
+const map=document.getElementById("map");
+function makeMap(){map.innerHTML="";for(let i=0;i<80;i++){let b=document.createElement("button");b.className="tile";b.dataset.i=i;let item=s.tiles[i];if(item){b.classList.add(item.type==="road"?"road":"built");b.innerHTML=item.emoji+"<small>"+item.name+"</small>";}else{b.textContent="🌿";}if(s.selected===i)b.classList.add("selected");b.onclick=()=>{s.selected=i;render();};map.appendChild(b)}}
+function fmt(n){return Math.round(n).toLocaleString("ro-RO")+" $"}
+function say(t){document.getElementById("message").textContent=t;s.log.unshift("Ziua "+s.day+": "+t);s.log=s.log.slice(0,12);renderLog()}
+function renderLog(){document.getElementById("log").innerHTML=s.log.map(x=>"<li>"+x+"</li>").join("")}
+function render(){document.getElementById("day").textContent=s.day+" / 100";document.getElementById("money").textContent=fmt(s.money);document.getElementById("pop").textContent=s.pop.toLocaleString("ro-RO");document.getElementById("happy").textContent=s.happy+"/100";document.getElementById("debt").textContent=fmt(s.debt);document.getElementById("jobs").textContent=s.jobs;document.getElementById("income").textContent="+"+fmt(s.income)+"/zi";document.getElementById("actionsLeft").textContent="Acțiuni rămase: "+s.actions+"/5";document.querySelectorAll("[data-build]").forEach(b=>b.disabled=s.actions<=0||s.selected===null||!!s.tiles[s.selected]||s.money<defs[b.dataset.build].cost);document.getElementById("endDay").disabled=s.day>=100;makeMap();renderLog()}
+function build(type){let d=defs[type];if(s.actions<=0)return say("Nu mai ai acțiuni astăzi.");if(s.selected===null)return say("Selectează mai întâi un teren liber de pe hartă.");if(s.tiles[s.selected])return say("Terenul este ocupat. Alege altul.");if(s.money<d.cost)return say("Nu ai suficienți bani pentru "+d.name+".");s.money-=d.cost;s.tiles[s.selected]={type,name:d.name,emoji:d.emoji};s.pop+=d.pop||0;s.happy=Math.min(100,s.happy+(d.happy||0));s.jobs+=d.jobs||0;s.income+=d.income||0;s.actions--;let place=s.selected;s.selected=null;say("Ai construit: "+d.name+" pe terenul "+(place+1)+". Cost: "+fmt(d.cost)+".");render()}
+document.querySelectorAll("[data-build]").forEach(b=>b.onclick=()=>build(b.dataset.build));
+function endDay(){if(s.day>=100)return;let net=s.income-100;s.money+=net;s.debt+=100; s.day++;s.actions=5;s.happy=Math.max(0,Math.min(100,s.happy+(s.happy<50?-1:0)));if(s.day===20){s.pop+=15;say("15 persoane noi s-au mutat în oraș.");}else if(s.day===35){s.happy=Math.max(0,s.happy-5);say("O perioadă de aglomerație reduce fericirea cu 5 puncte.");}else if(s.day===50){s.money+=3000;say("Un mic grant pentru dezvoltare adaugă 3.000 $.");}else if(s.day===75){s.pop+=30;say("Un val de noi locuitori aduce 30 de persoane.");}else say("Zi nouă! Venit net încasat: "+fmt(net)+". Dobândă adăugată la datorie: 100 $.");if(s.day===100){render();document.getElementById("finalScore").textContent="Scorul orașului: "+(s.pop+Math.max(0,s.happy*10)+Math.floor(s.money/100))+" puncte. Populație: "+s.pop+" · Fericire: "+s.happy+"/100.";document.getElementById("ending").classList.add("show");}render()}
+document.getElementById("endDay").onclick=endDay;
+function save(){localStorage.setItem("theCityGameSave",JSON.stringify(s));say("Progres salvat în acest browser.");}
+function load(){let raw=localStorage.getItem("theCityGameSave");if(!raw){say("Nu există încă o salvare.");return;}try{s=Object.assign(structuredClone(initial),JSON.parse(raw));say("Progres încărcat.");render()}catch(e){say("Salvarea nu a putut fi încărcată.")}}
+function newGame(){s=structuredClone(initial);document.getElementById("ending").classList.remove("show");say("Campanie nouă începută.");render()}
+document.getElementById("saveBtn").onclick=save;document.getElementById("loadBtn").onclick=load;document.getElementById("resetBtn").onclick=()=>{if(confirm("Începi o campanie nouă? Progresul curent va fi înlocuit."))newGame()};
+render();
+</script>
+</body></html>
